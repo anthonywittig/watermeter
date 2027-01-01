@@ -32,6 +32,30 @@ Everything runs on one Firebase project: **Hosting** serves the PWA, **Auth**
 **Firestore** carries the desired valve state, and **Cloud Messaging (FCM)**
 delivers shutoff alerts. The Pi makes only outbound connections.
 
+## Hardware
+
+| Qty | Installed part | Role |
+| --- | --- | --- |
+| 1 | [Dwyer WPT-A-C-01](https://www.dwyeromega.com/en-us/multi-jet-plastic-water-meter-for-potable-water-irrigation-various-sizes/Series-WPT/p/WPT-A-C-01) | Multi-jet plastic water meter with 1/2-inch NPT couplings and a 0.1 gallon pulse interval. |
+| 1 | [Dwyer WM-ACC-RS](https://www.supplyhouse.com/Dwyer-WM-ACC-RS-Replacement-Reed-Switch-for-Water-Leak-Detector) | Two-wire replacement reed switch. The dial magnet closes the switch, which the Pi reads on GPIO 18. |
+
+The software counts **10 pulses per US gallon**. Check the full model number
+when sourcing a meter. The [Dwyer model chart](https://assets.dwyeromega.com/spec/WPT_Datasheet.pdf)
+lists the similarly named WPT-A-C-01-1 at just one pulse per gallon.
+
+### Other parts in the installation
+
+The photo and [GPIO assignments](rpi/watermeter/hardware.go) identify the
+following parts. Exact models and power ratings still need confirmation.
+
+| Part | Details |
+| --- | --- |
+| Raspberry Pi | Runs the Go service and reads the meter. |
+| U.S. Solid motorized ball valve | Blue actuator beside the black meter. |
+| 8-channel relay board | Two active-low channels drive the valve open (GPIO 19) and closed (GPIO 26). |
+| Breadboard and wiring | GPIO ribbon cable, breakout board, jumper wires, status LED (GPIO 17) and resistors. |
+| Power supplies | Plug-in adapters and a breadboard power module. |
+
 ![Raspberry Pi and relay board mounted above the blue shutoff valve and black water meter](docs/installation.jpg)
 
 Original meter pulse wiring comes from the
