@@ -57,6 +57,9 @@ const els = {
   valveOn: document.getElementById("valve-on"),
   valveOff: document.getElementById("valve-off"),
   valveMeta: document.getElementById("valve-meta"),
+  leak: document.getElementById("leak"),
+  leakSummary: document.getElementById("leak-summary"),
+  leakMeta: document.getElementById("leak-meta"),
   usage: document.getElementById("usage"),
   usageRanges: document.getElementById("usage-ranges"),
   usageTotal: document.getElementById("usage-total"),
@@ -598,9 +601,33 @@ els.usageRanges.addEventListener("click", (e) => {
 
 els.usageBack.addEventListener("click", zoomOut);
 
+function renderLeak(report) {
+  els.leak.hidden = true;
+  if (!report?.active) return;
+  const start = report.startedAt?.toDate?.();
+  const last = report.lastPulseAt?.toDate?.();
+  const minutes = Math.floor((last - start) / MINUTE_MS);
+  if (!Number.isFinite(minutes) || minutes < 0 || !Number.isFinite(report.gallons) ||
+      !Number.isFinite(report.gapMinutes)) return;
+  const duration = Math.floor(minutes / 60) + "h " + (minutes % 60) + "m";
+  els.leakSummary.textContent =
+    `${report.gallons.toFixed(1)} gal used in ${duration} with no pause over ${report.gapMinutes} min. Check faucets, toilets and appliances.`;
+  const when = last.toLocaleString(undefined, {
+    month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+  });
+  els.leakMeta.textContent = `Last pulse ${when}`;
+  els.leak.hidden = false;
+}
+
 function subscribeUsage() {
   if (usageUnsubs.length) return;
   els.usage.hidden = false;
+  usageUnsubs.push(
+    onSnapshot(doc(db, "usage", "leak"), (snap) => renderLeak(snap.data()), (err) => {
+      renderLeak(null);
+      console.error("usage/leak listener", err);
+    })
+  );
   for (const name of ["minutely", "hourly", "daily"]) {
     usageUnsubs.push(
       onSnapshot(doc(db, "usage", name), (snap) => {
@@ -626,6 +653,7 @@ function unsubscribeUsage() {
   usageZoomStack = [];
   usageArchiveDays = {};
   usageArchives.clear();
+  renderLeak(null);
   els.usage.hidden = true;
 }
 
@@ -633,6 +661,7 @@ function unsubscribeUsage() {
 // chart without Firestore (there's no auth/emulator in the static preview).
 if (location.hostname === "localhost" || location.hostname === "127.0.0.1") {
   window.__usageDebug = {
+    setLeak: renderLeak,
     setDocs(minutely, hourly, daily) {
       usageDocs.minutely = minutely;
       usageDocs.hourly = hourly;
@@ -648,7 +677,7 @@ if (location.hostname === "localhost" || location.hostname === "127.0.0.1") {
   };
 }
 
-// ---- Push notifications (shutoff alerts) ----------------------------------
+// ---- Push notifications ---------------------------------------------------
 
 function notificationsStatus(text) {
   els.notificationsStatus.textContent = text;
@@ -683,7 +712,7 @@ async function registerPushToken() {
   });
 
   els.notificationsEnable.hidden = true;
-  notificationsStatus("Shutoff alerts are on for this device.");
+  notificationsStatus("Leak and shutoff alerts are on for this device.");
 }
 
 // Decide what the notifications UI should show for an allowlisted user, and
@@ -702,12 +731,12 @@ async function offerNotifications() {
       await registerPushToken();
     } catch (err) {
       console.error("push token refresh failed", err);
-      notificationsStatus("Couldn't refresh shutoff alerts on this device.");
+      notificationsStatus("Couldn't refresh alerts on this device.");
     }
   } else if (Notification.permission === "denied") {
     els.notificationsEnable.hidden = true;
     notificationsStatus(
-      "Notifications are blocked for this app — enable them in your browser settings to get shutoff alerts."
+      "Enable notifications in your browser settings to get leak and shutoff alerts."
     );
   } else {
     els.notificationsEnable.hidden = false;

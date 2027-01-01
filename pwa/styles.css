@@ -111,6 +111,32 @@ h1 {
   margin: 8px 0 20px;
 }
 
+.leak {
+  padding: 14px 16px;
+  margin-bottom: 20px;
+  border-left: 4px solid #ffbd57;
+  border-radius: 8px;
+  background: #352d24;
+  color: #fff3dc;
+  line-height: 1.4;
+}
+
+.leak h2 {
+  color: #ffcc7c;
+  font-size: 1rem;
+  margin: 0 0 6px;
+}
+
+.leak p {
+  margin: 0 0 8px;
+  font-size: 0.93rem;
+}
+
+.leak .leak__meta {
+  color: #e6cda8;
+  font-size: 0.82rem;
+}
+
 .valve__status {
   font-size: 1.1rem;
   margin-bottom: 16px;

@@ -50,17 +50,29 @@ func NewPushNotifier(
 // to every registered device. Failures on individual tokens don't stop the
 // fan-out; dead tokens are deleted.
 func (p *PushNotifier) NotifyAll(ctx context.Context, title string, body string) error {
+	return p.send(ctx, title, body, "watermeter", "86400")
+}
+
+// A leak warning should neither replace a shutoff notification nor arrive
+// hours after the water has stopped.
+func (p *PushNotifier) NotifyLeak(ctx context.Context, title, body string) error {
+	return p.send(ctx, title, body, "watermeter-leak", "300")
+}
+
+func (p *PushNotifier) send(ctx context.Context, title, body, tag, ttl string) error {
 	iter := p.fs.Collection("pushTokens").Documents(ctx)
 	defer iter.Stop()
 
 	sent := 0
+	var deliveryErr error
 	for {
 		docSnap, err := iter.Next()
 		if err == iterator.Done {
 			break
 		}
 		if err != nil {
-			return fmt.Errorf("error listing push tokens: %w", err)
+			deliveryErr = fmt.Errorf("error listing push tokens: %w", err)
+			break
 		}
 
 		token := docSnap.Ref.ID
@@ -69,11 +81,12 @@ func (p *PushNotifier) NotifyAll(ctx context.Context, title string, body string)
 			Data: map[string]string{
 				"title": title,
 				"body":  body,
+				"tag":   tag,
 			},
 			Webpush: &messaging.WebpushConfig{
 				Headers: map[string]string{
 					"Urgency": "high",
-					"TTL":     "86400", // deliver up to a day late rather than drop
+					"TTL":     ttl,
 				},
 			},
 		})
@@ -84,6 +97,7 @@ func (p *PushNotifier) NotifyAll(ctx context.Context, title string, body string)
 					log.Printf("error deleting dead push token: %v", err)
 				}
 			} else {
+				deliveryErr = err
 				log.Printf("error sending push: %v", err)
 			}
 			continue
@@ -92,5 +106,9 @@ func (p *PushNotifier) NotifyAll(ctx context.Context, title string, body string)
 	}
 
 	fmt.Printf("push: sent %q to %d device(s)\n", title, sent)
+	// Retry a failed fan-out only if no device accepted the message.
+	if sent == 0 {
+		return deliveryErr
+	}
 	return nil
 }

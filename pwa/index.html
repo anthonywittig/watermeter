@@ -32,6 +32,12 @@
       <section id="signed-in" class="card" hidden>
         <p class="muted">Signed in as <span id="user-email"></span></p>
 
+        <aside id="leak" class="leak" role="status" hidden>
+          <h2>Possible water leak</h2>
+          <p id="leak-summary"></p>
+          <p id="leak-meta" class="leak__meta"></p>
+        </aside>
+
         <!-- Valve control (shown once we can read the valve state). -->
         <div id="valve" class="valve" hidden>
           <p class="valve__status">
@@ -68,10 +74,10 @@
           </div>
         </div>
 
-        <!-- Push notifications (shutoff alerts). -->
+        <!-- Push notifications. -->
         <div id="notifications" class="notifications" hidden>
           <button id="notifications-enable" class="btn" hidden>
-            Enable shutoff alerts
+            Enable leak and shutoff alerts
           </button>
           <p id="notifications-status" class="muted notifications__status" hidden></p>
         </div>
