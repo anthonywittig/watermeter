@@ -55,7 +55,7 @@ scp -q dev/rpi-gpio-state.py "$PI:/tmp/rpi-gpio-state.py"
 ssh "$PI" "python3 /tmp/rpi-gpio-state.py"
 
 section "recent non-pulse log lines (errors, valve actions)"
-ssh "$PI" "sudo journalctl -u watermeter --since '-48 hours' --no-pager | grep -v 'wm pulse' | tail -15"
+ssh "$PI" "sudo journalctl -u watermeter --since '-48 hours' --no-pager | grep -Ev 'wm pulse|wm reed .*accepted=true' | tail -15"
 
 echo
 echo "Healthy looks like: service active, clock synchronized, rows in the last"
