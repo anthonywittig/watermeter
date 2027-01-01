@@ -34,7 +34,6 @@ func StartHardware(ctx context.Context, wg *sync.WaitGroup) (chan time.Time, *io
 
 	fmt.Println("after initial valve settings")
 
-	wmTick := time.NewTicker(200 * time.Millisecond).C
 	pulse := make(chan time.Time, 50)
 	wg.Add(1)
 
@@ -80,7 +79,14 @@ func StartHardware(ctx context.Context, wg *sync.WaitGroup) (chan time.Time, *io
 	go func() {
 		defer wg.Done()
 
-		lastState := rpio.Low
+		fmt.Printf("wm meter poll=%s min_pulse_interval=%s stats_interval=%s\n",
+			meterPollInterval, minPulseInterval, reedStatsInterval)
+		ticker := time.NewTicker(meterPollInterval)
+		defer ticker.Stop()
+		statsTicker := time.NewTicker(reedStatsInterval)
+		defer statsTicker.Stop()
+		var detector reedDetector
+		var stats reedStats
 		droppedPulses := 0
 		for {
 			select {
@@ -88,24 +94,39 @@ func StartHardware(ctx context.Context, wg *sync.WaitGroup) (chan time.Time, *io
 				fmt.Println("shutting down hardware")
 				close(pulse)
 				return
-			case <-wmTick:
+			case <-statsTicker.C:
+				if line := stats.flush(); line != "" {
+					fmt.Println(line)
+				}
+			case <-ticker.C:
 				// look at https://github.com/stianeikeland/go-rpio/issues/46#issuecomment-524267649
-				state := meter.Read()
-				if state == rpio.Low && state != lastState {
-					now := time.Now().UTC()
-					fmt.Printf("wm pulse @ %s\n", now.Format(time.RFC3339))
+				open := meter.Read() == rpio.High
+				now := time.Now()
+				count, closedFor := detector.sample(open, now)
+				if closedFor > 0 {
+					if detector.closedAt.Equal(detector.lastPulse) {
+						stats.addWidth(closedFor)
+					} else {
+						stats.rejected++
+						fmt.Printf("wm reed closed_at=%s closed_ms=%d accepted=false\n",
+							detector.closedAt.UTC().Format(time.RFC3339Nano),
+							closedFor.Round(time.Millisecond).Milliseconds())
+					}
+				}
+				if count {
+					stats.pulses++
+					fmt.Printf("wm pulse @ %s\n", now.UTC().Format(time.RFC3339Nano))
 					// Never block the detector on a slow consumer: dropping a
 					// pulse loses 0.1 gal of history; blocking here would stop
 					// pulse detection entirely.
 					select {
-					case pulse <- now:
+					case pulse <- now.UTC():
 					default:
 						droppedPulses++
 						fmt.Printf("pulse channel full, dropped pulse (%d dropped total)\n", droppedPulses)
 					}
 					led.Toggle()
 				}
-				lastState = state
 			}
 		}
 	}()

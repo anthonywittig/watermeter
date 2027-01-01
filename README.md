@@ -78,8 +78,15 @@ chapter 2 (the button wiring).
 
 - **Hardware** (`watermeter/hardware.go`) — uses BCM GPIO pins: meter input on
   18 (pulled up), status LED on 17, valve relays on 19 (open) / 26 (close).
-  Polls the meter every 200 ms and emits a `time.Time` on the `pulse` channel
-  on each falling edge.
+  Polls the meter every 20 ms and emits a pulse on contact closure, at least
+  100 ms after the previous accepted pulse. At startup it waits for an open
+  contact before counting. The journal retains each `wm pulse` timestamp
+  and logs rejected closures individually (`wm reed … accepted=false`).
+  Every five minutes with activity, `wm stats` reports pulse and rejection
+  counts plus the number, minimum, mean and maximum duration of accepted
+  closures in milliseconds. Pulses count immediately, while durations count
+  on reopening and may fall in the next window. Durations can include idle
+  time if the dial stops closed.
 - **Pulse listeners** (`watermeter/pulselisteners/`) — every pulse is fanned out
   to all handlers; one slow/failing handler doesn't block the others:
   - `database.go` — inserts a row into the Postgres `meter` table.
