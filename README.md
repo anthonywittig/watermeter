@@ -32,6 +32,8 @@ Everything runs on one Firebase project: **Hosting** serves the PWA, **Auth**
 **Firestore** carries the desired valve state, and **Cloud Messaging (FCM)**
 delivers shutoff alerts. The Pi makes only outbound connections.
 
+![Raspberry Pi and relay board mounted above the blue shutoff valve and black water meter](docs/installation.jpg)
+
 Original meter pulse wiring comes from the
 [Freenove Ultimate Starter Kit tutorial](https://github.com/Freenove/Freenove_Ultimate_Starter_Kit_for_Raspberry_Pi/blob/master/Tutorial.pdf),
 chapter 2 (the button wiring).
