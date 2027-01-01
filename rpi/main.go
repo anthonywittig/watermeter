@@ -117,6 +117,7 @@ func main() {
 	}
 
 	watermeter.StartFlowMonitor(ctx, wg, db, fsClient, notifier, reportingValve)
+	watermeter.StartLeakMonitor(ctx, wg, db, fsClient, notifier)
 
 	wg.Wait()
 }

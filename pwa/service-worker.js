@@ -8,7 +8,7 @@
 // data-only messages ({data: {title, body}}) and the handlers below display
 // them — keeping display logic here rather than split with the FCM SDK.
 
-const CACHE = "watermeter-shell-v6";
+const CACHE = "watermeter-shell-v7";
 const SHELL = [
   "./",
   "./index.html",
@@ -56,7 +56,7 @@ self.addEventListener("push", (event) => {
       body: data.body || "",
       icon: "./icons/icon-192.png",
       badge: "./icons/icon-192.png",
-      tag: "watermeter", // collapse repeats into one notification
+      tag: data.tag || "watermeter", // keep leak and shutoff warnings separate
     })
   );
 });

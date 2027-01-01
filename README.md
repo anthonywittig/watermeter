@@ -30,7 +30,7 @@ off) from an installable web app (PWA).
 Everything runs on one Firebase project: **Hosting** serves the PWA, **Auth**
 (Google sign-in) + **Firestore security rules** enforce an email allowlist,
 **Firestore** carries the desired valve state, and **Cloud Messaging (FCM)**
-delivers shutoff alerts. The Pi makes only outbound connections.
+delivers leak and shutoff alerts. The Pi makes only outbound connections.
 
 ## Hardware
 
@@ -68,7 +68,7 @@ chapter 2 (the button wiring).
 |-------------|------------|
 | `rpi/`      | The Go module (`github.com/anthonywittig/watermeter`, Go ≥ 1.23) — the long-running service on the Pi. |
 | `rpi/cmd/testpush/` | Sends a test push through the real notification path (no need to run 20 gallons through the meter). |
-| `pwa/`      | The installable web app: valve control + shutoff alerts. Vanilla JS, Firebase SDK from the CDN, no build step. |
+| `pwa/`      | The installable web app for valve control, usage, leak and shutoff alerts. Vanilla JS, Firebase SDK from the CDN, no build step. |
 | `dev/`      | `build.sh`, `render-config.sh`, `deploy-rpi.sh`, and the `watermeter.service` systemd unit. |
 | `rpi/monitoring/` | Prometheus + postgres_exporter Docker setup for the Pi. |
 
@@ -102,6 +102,9 @@ chapter 2 (the button wiring).
   valve needlessly), and converges the valve to the stored state on startup.
 - **Push** (`watermeter/push.go`) — fans a data-only FCM message out to every
   token in the `pushTokens` collection, pruning tokens FCM reports dead.
+- **Leak monitor** (`watermeter/leakmonitor.go`) — checks pulse gaps at startup
+  and every minute. It sends a warning and updates the app without touching
+  the valve. See [Slow leaks](#slow-leaks).
 - **Usage publisher** (`watermeter/usagepublisher.go`) — every minute, rolls the
   Postgres pulse log up into `usage/minutely` (last ~6 h) and `usage/hourly`
   (last ~90 days) Firestore docs, keyed by bucket-start Unix seconds, plus
@@ -119,6 +122,28 @@ chapter 2 (the button wiring).
 - **Valve** (`watermeter/iot/valve.go`) — drives a two-relay motorized valve;
   relays are active-low and held for 10 s per actuation (mutex-guarded).
 - Prometheus metrics are served at `:8000/metrics`.
+
+## Slow leaks
+
+The Pi checks for sustained use across all fixtures. Each rule requires the
+first and last pulses to span the full duration. A gap longer than the limit
+breaks that run, including time since the most recent pulse.
+
+| Duration | Longest allowed gap |
+| --- | --- |
+| 2 hours | 5 minutes |
+| 6 hours | 10 minutes |
+| 18 hours | 30 minutes |
+
+The app shows the longest qualifying run and clears the warning when none
+qualify. The amount is total metered use during that run, including normal
+household activity. Irrigation and other intentional use can trigger a warning.
+Leaks too small to move the dial cannot be detected.
+
+The Pi rebuilds runs from Postgres after a restart. It remembers the last
+pulse in the run that triggered a push so overlapping rules share one alert.
+It publishes changes to `usage/leak` under the existing read-only usage
+rules. The separate high-flow protection still controls automatic shutoff.
 
 ## How the PWA works
 
@@ -144,10 +169,10 @@ readings. Select any image to see it at full size.
    requestedAt}` to the `valve/state` doc; a live snapshot listener shows the
    current state and who last changed it. The rpi's listener actuates the real
    valve.
-3. **Shutoff alerts.** "Enable shutoff alerts" (per device) registers an FCM
+3. **Alerts.** "Enable leak and shutoff alerts" (per device) registers an FCM
    token under `pushTokens/{token}`. The app's own service worker receives the
    push and shows the notification; tapping it opens the app on the valve
-   control. There's no separate `firebase-messaging-sw.js` — the one service
+   control. Already registered devices also receive leak alerts. There's no separate `firebase-messaging-sw.js` — the one service
    worker handles the app shell *and* push.
 4. **Usage chart.** A bar chart of water usage with hour / day / week / month /
    year ranges, live-updating from the `usage/*` docs. Minute bars for the hour
@@ -221,6 +246,11 @@ firebase deploy                      # hosting + firestore rules
 
 ## Database (poor man's migrations)
 
+The service creates a single-row `leak_monitor` table on first startup for
+notification deduplication. If the database user cannot create tables, create
+`leak_monitor (id smallint primary key check (id = 1), notified_through timestamp not null)`
+in advance and grant that user SELECT, INSERT and UPDATE on it.
+
 ```sql
 create table meter (
    id serial primary key,
@@ -277,7 +307,7 @@ cd rpi && go run ./cmd/testpush \
   check their address character-for-character.
 - Every Pi deploy restarts the service, which cycles the valve (close → open,
   ~20 s) — a brief water interruption.
-- Push tokens are per-device: each phone/browser needs its own "Enable shutoff
+- Push tokens are per-device: each phone/browser needs its own "Enable leak and shutoff
   alerts" tap. Dead tokens are pruned automatically when a send fails.
 
 ## History
