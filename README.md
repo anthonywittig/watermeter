@@ -119,6 +119,16 @@ The app lives in `pwa/` and is served from Firebase Hosting (installable on
 Android via "Add to Home Screen"; iOS 16.4+ also works if added to the home
 screen).
 
+From left to right, the screenshots show daily usage, monthly usage, and
+automatic shutoff after high flow. They use a sample account and simulated
+readings. Select any image to see it at full size.
+
+<p align="center">
+  <a href="docs/screenshots/day.png"><img src="docs/screenshots/day.png" width="32%" alt="Hourly usage over 24 hours with the water on"></a>
+  <a href="docs/screenshots/month.png"><img src="docs/screenshots/month.png" width="32%" alt="Daily usage over 30 days"></a>
+  <a href="docs/screenshots/shutoff.png"><img src="docs/screenshots/shutoff.png" width="32%" alt="Water off after a spike in flow on the minute-by-minute chart"></a>
+</p>
+
 1. **Sign in with Google.** Authentication says who you are; *authorization* is
    the email allowlist enforced server-side by Firestore security rules — a
    signed-in stranger gets "not authorized", and their reads/writes are
